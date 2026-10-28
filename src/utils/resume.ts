@@ -73,6 +73,13 @@ KEY PROJECTS
 --------------------------------------------------------------------------------
 ACHIEVEMENTS
 --------------------------------------------------------------------------------
+* 6,000+ LinkedIn Professional Followers & Tech Community Milestone
+  Built an active community of 6,000+ engineers, founders, and tech recruiters
+  sharing daily full-stack development and UI/UX engineering dispatches.
+
+* INNOVARA'26 — 2nd Place (Startup Tech Pitch) with FindBack
+  Won 2nd place inter-collegiate startup pitch competing against 3rd-year teams.
+
 * Brain Code 2026 — 3rd Place (Web Designing)
   Secured 3rd place in inter-collegiate web designing competition among 
   multiple colleges as a first-year student.

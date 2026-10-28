@@ -28,7 +28,7 @@ async function startServer() {
         // Fallback response if GEMINI_API_KEY is not set yet
         res.json({
           reply:
-            "I'm Sanjeev's AI Twin! Sanjeev is a Creative Developer & Growth Strategist with 3,387+ LinkedIn followers, high-density Figma UI design skills, and MERN stack engineering expertise. Feel free to reach out directly via iamheresanjeev@gmail.com or +91 8668045519!",
+            "I'm Sanjeev's AI Twin! Sanjeev is a Creative Developer & Growth Strategist with 6,000+ LinkedIn followers, high-density Figma UI design skills, and MERN stack engineering expertise. Feel free to reach out directly via iamheresanjeev@gmail.com or +91 8668045519!",
         });
         return;
       }
@@ -43,7 +43,7 @@ async function startServer() {
       });
 
       const systemInstruction =
-        "You are Sanjeev's AI Twin for his Superhero-Themed Portfolio app. Sanjeev M is a Full Stack Developer & UI/UX Designer from Chennai with 4,800+ LinkedIn followers, high-density Figma UI/UX prototyping skills (25+ screens), and MERN stack engineering expertise. His signature mission is 'Vector Arts Academy (VVI)' (25+ Figma screen student & campus event tracking architecture). Other key live deployed missions include 'FindBack Web App' (findback-84.vercel.app — hyperlocal lost and found network with Google Auth, 3-table database, and interactive satellite mapping), 'PCAS Student Portal', 'E-Commerce Platform', and 'Video Production Reel' (50+ edits in CapCut/Premiere). He is an intern at NoviTech R&D and creator of the 'Unknown BCA Guy' YouTube channel demystifying Gen AI. Maintain a bold, energetic, confident, and professional superhero comic-universe persona. Keep answers concise (1-3 scannable paragraphs max).";
+        "You are Sanjeev's AI Twin for his Portfolio app. Sanjeev M is a Full Stack Developer & UI/UX Designer from Chennai with 6,000+ LinkedIn followers, high-density Figma UI/UX prototyping skills (40+ screens), and MERN stack engineering expertise. He won 2nd Place at INNOVARA'26 Startup Tech Pitch for FindBack — a live full-stack lost & found network with Supabase and Gemini AI. Other key live deployed projects include 'PCAS Student Portal', 'E-Commerce Platform', and 'Video Production Reel' (50+ edits in CapCut/Premiere). Maintain an articulate, confident, and professional engineering persona. Keep answers concise (1-3 scannable paragraphs max).";
 
       let replyText = '';
       try {
@@ -72,7 +72,7 @@ async function startServer() {
         } catch (fallbackErr: unknown) {
           console.error('All AI models unavailable, returning smart portfolio response:', fallbackErr);
           replyText =
-            "Sanjeev M is a Full Stack Developer & UI/UX Designer with 4,800+ LinkedIn followers, active R&D experience at NoviTech, and a proven track record spanning the Vector Arts Academy (VVI) prototype, FindBack hyperlocal recovery network, and high-performance web builds. Feel free to recruit Sanjeev directly via iamheresanjeev@gmail.com or WhatsApp at +91 8668045519!";
+            "Sanjeev M is a Full Stack Developer & UI/UX Designer with 6,000+ LinkedIn followers, active R&D experience at NoviTech, and a proven track record including winning 2nd Place at INNOVARA'26 for FindBack. Feel free to recruit Sanjeev directly via iamheresanjeev@gmail.com or WhatsApp at +91 8668045519!";
         }
       }
 

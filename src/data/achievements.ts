@@ -30,8 +30,18 @@ export const INNOVARA_ACHIEVEMENT: Achievement = {
 
 export const OTHER_ACHIEVEMENTS = [
   {
-    id: "brain_code",
+    id: "linkedin_community",
     number: "01",
+    badge: "6,000+ MILESTONE",
+    title: "6,000+ LinkedIn Network Milestone",
+    host: "Top Student Voice & Tech Community",
+    description: "Built an engaged professional network of 6,000+ software engineers, founders, and tech recruiters actively reading and engaging with daily engineering dispatches.",
+    date: "October 2026",
+    link: "https://www.linkedin.com/in/sanjeeveditor2008/"
+  },
+  {
+    id: "brain_code",
+    number: "02",
     badge: "3RD PLACE",
     title: "Brain Code 2026 — Web Designing",
     host: "Prof. Dhanapalan College of Science & Management, Padur",
@@ -41,7 +51,7 @@ export const OTHER_ACHIEVEMENTS = [
   },
   {
     id: "coscian",
-    number: "02",
+    number: "03",
     badge: "PARTICIPATION",
     title: "Technical Symposium — COSCIAN '26",
     host: "Department of Computer Science",
@@ -51,7 +61,7 @@ export const OTHER_ACHIEVEMENTS = [
   },
   {
     id: "python_ml",
-    number: "03",
+    number: "04",
     badge: "5-DAY WORKSHOP",
     title: "Code to Cognition: Python & ML",
     host: "PERI College x Approtech R&D Solutions",

@@ -70,13 +70,13 @@ export const LinkedInSection: React.FC = () => {
               <div className="lg:col-span-4 flex flex-col items-start space-y-4">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-[6px] bg-[#252B33] border border-[#2A3038] text-xs font-sans text-[#C9A961] font-semibold">
                   <span className="w-2 h-2 rounded-full bg-[#C9A961]" />
-                  <span>Network Reach // 5,000+</span>
+                  <span>Network Reach // 6,000+</span>
                 </div>
 
                 <div>
                   <div className="flex items-baseline gap-2">
                     <span className="font-serif font-bold text-5xl sm:text-6xl text-[#F5F3EE] tracking-tight">
-                      5,000+
+                      6,000+
                     </span>
                     <span className="font-sans text-xs text-[#C9A961] font-semibold uppercase tracking-widest bg-[#252B33] px-2.5 py-1 rounded-[6px] border border-[#2A3038]">
                       Active
@@ -130,7 +130,7 @@ export const LinkedInSection: React.FC = () => {
                 </a>
 
                 <div className="text-[11px] font-sans text-[#7A7A7A] font-semibold text-center space-y-0.5">
-                  <p>5,000+ Developers & Recruiters Connected</p>
+                  <p>6,000+ Developers & Recruiters Connected</p>
                   <p className="text-[#C9A961]">Recruiter Searches: 41+ per week</p>
                 </div>
               </div>

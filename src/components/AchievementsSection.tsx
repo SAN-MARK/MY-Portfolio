@@ -10,14 +10,24 @@ export const AchievementsSection: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Section Header */}
-        <div className="mb-16">
-          <span className="font-sans text-xs uppercase tracking-[0.2em] text-[#C9A961] font-semibold block mb-2">
-            Awards & Recognition
-          </span>
-          <h2 className="font-serif text-4xl sm:text-5xl font-bold text-[#F5F3EE] tracking-tight">
-            Honors & <span className="italic font-normal text-[#C9A961]">Achievements</span>
-          </h2>
-          <div className="w-12 h-0.5 bg-[#C9A961] mt-4" />
+        <div className="mb-16 flex flex-col md:flex-row md:items-end justify-between gap-6">
+          <div>
+            <span className="font-sans text-xs uppercase tracking-[0.2em] text-[#C9A961] font-semibold block mb-2">
+              Awards & Recognition
+            </span>
+            <h2 className="font-serif text-4xl sm:text-5xl font-bold text-[#F5F3EE] tracking-tight">
+              Honors & <span className="italic font-normal text-[#C9A961]">Achievements</span>
+            </h2>
+            <div className="w-12 h-0.5 bg-[#C9A961] mt-4" />
+          </div>
+
+          <div className="inline-flex items-center gap-3 px-4 py-2.5 rounded-[8px] bg-[#1A1F26] border border-[#2A3038] self-start md:self-auto">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#C9A961] animate-pulse" />
+            <div className="text-xs font-sans">
+              <span className="text-[#F5F3EE] font-bold block">6,000+ LinkedIn Community</span>
+              <span className="text-[#8FA3B8] block text-[11px]">Milestone Achieved // Top Student Voice</span>
+            </div>
+          </div>
         </div>
 
         {/* Featured Achievement Card (INNOVARA'26) */}
@@ -99,7 +109,7 @@ export const AchievementsSection: React.FC = () => {
         </div>
 
         {/* Other Achievements Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {OTHER_ACHIEVEMENTS.map((item) => (
             <div
               key={item.id}
