@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Play, Repeat, RotateCcw, X } from 'lucide-react';
-import { renderPantherMask, sampleMaskTargets, TargetPoint } from './pantherMaskGeometry';
+import { Repeat, RotateCcw, X } from 'lucide-react';
+import { renderPantherMask, sampleMaskTargets } from './pantherMaskGeometry';
+import { renderIronManMask, sampleIronManTargets } from './ironManMaskGeometry';
 
 export type IntroMode = 'intro' | 'loop';
 
@@ -11,22 +12,38 @@ interface CinematicIntroProps {
   onComplete: () => void;
 }
 
-interface KineticParticle {
-  target: TargetPoint;
+interface RGB {
+  r: number;
+  g: number;
+  b: number;
+}
+
+interface MorphParticle {
+  // Starting orbital vortex (crimson/gold for Iron Man convergence)
   startAngle: number;
   startRadius: number;
   swirlTurns: number;
+  // Iron Man helmet target
+  imX: number;
+  imY: number;
+  imSize: number;
+  imColor: RGB;
+  // Black Panther mask target
+  bpX: number;
+  bpY: number;
+  bpSize: number;
+  bpColor: RGB;
+  bpIsSpecial: boolean;
+  // Morph vortex arc offset
+  morphArcAngle: number;
+  morphBurstRad: number;
   stagger: number;
-  speedJitter: number;
   driftPhase: number;
-  color: string;
-  trailColor: string;
 }
 
-const LOOP_MS = 1200; // Ultra-fast 1.2-second seamless motion graphic cycle
-const EXIT_FADE_MS = 320;
+const DURATION_MS = 5000; // Full 5-second Iron Man → Black Panther cinematic sequence
+const EXIT_FADE_MS = 380;
 
-// Smooth easing helpers for high-contrast kinetic snap
 function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
@@ -39,45 +56,185 @@ function easeInCubic(x: number): number {
   return x * x * x;
 }
 
-function easeOutQuint(x: number): number {
-  return 1 - Math.pow(1 - x, 5);
+function easeInOutCubic(x: number): number {
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 }
 
-function buildParticles(count: number): KineticParticle[] {
-  const targets = sampleMaskTargets(count);
+function hexToRgb(hex: string): RGB {
+  const clean = hex.replace('#', '');
+  return {
+    r: parseInt(clean.slice(0, 2), 16),
+    g: parseInt(clean.slice(2, 4), 16),
+    b: parseInt(clean.slice(4, 6), 16),
+  };
+}
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+function lerpRgbString(a: RGB, b: RGB, t: number, alpha: number): string {
+  const r = Math.round(lerp(a.r, b.r, t));
+  const g = Math.round(lerp(a.g, b.g, t));
+  const bl = Math.round(lerp(a.b, b.b, t));
+  return `rgba(${r}, ${g}, ${bl}, ${alpha.toFixed(3)})`;
+}
+
+function buildMorphParticles(count: number): MorphParticle[] {
+  const imTargets = sampleIronManTargets(count);
+  const bpTargets = sampleMaskTargets(count);
+  const total = Math.min(imTargets.length, bpTargets.length);
+
+  // Pair points cleanly by polar angle around center for fluid nanotech swirl morph
+  const sortByAngle = <T extends { nx: number; ny: number }>(arr: T[]) =>
+    [...arr].sort((a, b) => Math.atan2(a.ny, a.nx) - Math.atan2(b.ny, b.nx));
+
+  const sortedIM = sortByAngle(imTargets.slice(0, total));
+  const sortedBP = sortByAngle(bpTargets.slice(0, total));
+
   const purplePalette = ['#8B5CF6', '#7C3AED', '#A78BFA', '#6D28D9'];
 
-  return targets.map((target, idx) => {
-    const baseAngle = Math.atan2(target.ny, target.nx);
-    const dir = idx % 2 === 0 ? 1 : -1;
-    const isEye = target.kind === 'eye';
-    const isGold = target.kind === 'gold';
+  const particles: MorphParticle[] = [];
+  for (let i = 0; i < total; i++) {
+    const im = sortedIM[i];
+    const bp = sortedBP[i];
+    const dir = i % 2 === 0 ? 1 : -1;
+    const baseAngle = Math.atan2(im.ny, im.nx);
 
-    let color = purplePalette[idx % purplePalette.length];
-    let trailColor = 'rgba(139, 92, 246, 0.55)';
-    if (isEye) {
-      color = idx % 3 === 0 ? '#F5F3FF' : '#C4B5FD';
-      trailColor = 'rgba(167, 139, 250, 0.85)';
-    } else if (isGold) {
-      color = idx % 2 === 0 ? '#E5C77B' : '#C9A961';
-      trailColor = 'rgba(201, 169, 97, 0.6)';
-    } else if (target.kind === 'violet') {
-      color = idx % 2 === 0 ? '#7C3AED' : '#8B5CF6';
-      trailColor = 'rgba(124, 58, 237, 0.5)';
+    let bpHex = purplePalette[i % purplePalette.length];
+    if (bp.kind === 'eye') {
+      bpHex = i % 3 === 0 ? '#F5F3FF' : '#C4B5FD';
+    } else if (bp.kind === 'gold') {
+      bpHex = i % 2 === 0 ? '#E5C77B' : '#C9A961';
+    } else if (bp.kind === 'violet') {
+      bpHex = i % 2 === 0 ? '#7C3AED' : '#8B5CF6';
     }
 
-    return {
-      target,
+    particles.push({
       startAngle: baseAngle + dir * (1.2 + Math.random() * 1.9),
-      startRadius: 1.55 + Math.random() * 2.1,
-      swirlTurns: dir * (0.9 + Math.random() * 1.65),
-      stagger: Math.random() * 0.14,
-      speedJitter: 0.92 + Math.random() * 0.16,
+      startRadius: 1.55 + Math.random() * 2.0,
+      swirlTurns: dir * (0.9 + Math.random() * 1.55),
+      imX: im.nx,
+      imY: im.ny,
+      imSize: im.size,
+      imColor: hexToRgb(im.hex),
+      bpX: bp.nx,
+      bpY: bp.ny,
+      bpSize: bp.size,
+      bpColor: hexToRgb(bpHex),
+      bpIsSpecial: bp.kind === 'eye' || bp.kind === 'gold',
+      morphArcAngle: baseAngle + dir * (0.85 + Math.random() * 1.4),
+      morphBurstRad: 0.45 + Math.random() * 1.15,
+      stagger: Math.random() * 0.08,
       driftPhase: Math.random() * Math.PI * 2,
-      color,
-      trailColor,
+    });
+  }
+  return particles;
+}
+
+interface TimelineState {
+  x: number;
+  y: number;
+  size: number;
+  colorT: number; // 0 = Iron Man palette, 1 = Black Panther palette
+  alphaScale: number;
+  isMovingFast: boolean;
+}
+
+function evaluateParticleAt(
+  p: MorphParticle,
+  rawT: number,
+  isLoop: boolean,
+  cx: number,
+  cy: number,
+  scale: number
+): TimelineState {
+  // Phase 1: Converge to Iron Man Mark helmet (0.00 -> 0.19)
+  const inEnd = 0.19;
+  const gatherT = clamp01((rawT - p.stagger * 0.6) / (inEnd - p.stagger * 0.6));
+  const gatherEase = easeOutExpo(gatherT);
+
+  // Phase 2: Morph burst from Iron Man -> Black Panther (0.40 -> 0.65)
+  const morphStart = 0.40 + p.stagger * 0.35;
+  const morphEnd = 0.65 + p.stagger * 0.35;
+  const morphT = clamp01((rawT - morphStart) / (morphEnd - morphStart));
+  const morphEase = easeInOutCubic(morphT);
+
+  // Phase 3 (loop mode only): Disperse Black Panther seamlessly back to start orbit (0.88 -> 1.00)
+  const disperseStart = 0.88;
+  const disperseT = isLoop ? clamp01((rawT - disperseStart) / (1 - disperseStart)) : 0;
+  const disperseEase = easeInCubic(disperseT);
+
+  if (disperseEase > 0.001) {
+    // Unwind cleanly to exact start position so t=1.0 === t=0.0
+    const orbitAngle = p.startAngle + p.swirlTurns * disperseEase;
+    const orbitRad = scale * p.startRadius * Math.pow(disperseEase, 0.85);
+    const bpTargetX = cx + p.bpX * scale;
+    const bpTargetY = cy + p.bpY * scale;
+    const x = lerp(bpTargetX, cx + Math.cos(orbitAngle) * orbitRad, disperseEase);
+    const y = lerp(bpTargetY, cy + Math.sin(orbitAngle) * orbitRad, disperseEase);
+    return {
+      x,
+      y,
+      size: lerp(p.bpSize, p.imSize, disperseEase) * (0.9 + disperseEase * 0.5),
+      colorT: 1 - disperseEase,
+      alphaScale: 0.45 + 0.55 * disperseEase,
+      isMovingFast: true,
     };
-  });
+  }
+
+  if (rawT < inEnd + 0.06 && gatherT < 1) {
+    const orbitBlend = 1 - gatherEase;
+    const orbitAngle = p.startAngle + p.swirlTurns * orbitBlend;
+    const orbitRad = scale * p.startRadius * Math.pow(orbitBlend, 0.85);
+    const imTargetX = cx + p.imX * scale;
+    const imTargetY = cy + p.imY * scale;
+    const x = lerp(imTargetX, cx + Math.cos(orbitAngle) * orbitRad, orbitBlend);
+    const y = lerp(imTargetY, cy + Math.sin(orbitAngle) * orbitRad, orbitBlend);
+    return {
+      x,
+      y,
+      size: p.imSize * (0.9 + orbitBlend * 0.55),
+      colorT: 0,
+      alphaScale: 0.4 + 0.6 * orbitBlend,
+      isMovingFast: orbitBlend > 0.05,
+    };
+  }
+
+  if (rawT >= morphStart) {
+    const imTargetX = cx + p.imX * scale;
+    const imTargetY = cy + p.imY * scale;
+    const bpTargetX = cx + p.bpX * scale;
+    const bpTargetY = cy + p.bpY * scale;
+
+    // Dramatic outward vortex arc peak at midpoint morphT = 0.5
+    const swirlArc = Math.sin(morphT * Math.PI);
+    const burstR = scale * p.morphBurstRad * swirlArc;
+    const burstAngle = p.morphArcAngle + morphT * Math.PI * 1.15;
+
+    const baseX = lerp(imTargetX, bpTargetX, morphEase);
+    const baseY = lerp(imTargetY, bpTargetY, morphEase);
+    const microDrift = (1 - swirlArc) * scale * 0.004;
+
+    return {
+      x: baseX + Math.cos(burstAngle) * burstR + Math.sin(rawT * Math.PI * 4 + p.driftPhase) * microDrift,
+      y: baseY + Math.sin(burstAngle) * burstR + Math.cos(rawT * Math.PI * 4 + p.driftPhase) * microDrift,
+      size: lerp(p.imSize, p.bpSize, morphEase) * (0.92 + swirlArc * 0.72),
+      colorT: morphEase,
+      alphaScale: Math.max(0.28, swirlArc * 1.05 + (p.bpIsSpecial && morphT > 0.7 ? 0.52 : 0.28)),
+      isMovingFast: swirlArc > 0.08,
+    };
+  }
+
+  // Holding tightly on Iron Man helmet silhouette
+  return {
+    x: cx + p.imX * scale + Math.sin(rawT * Math.PI * 4 + p.driftPhase) * scale * 0.003,
+    y: cy + p.imY * scale + Math.cos(rawT * Math.PI * 4 + p.driftPhase) * scale * 0.003,
+    size: p.imSize * 0.9,
+    colorT: 0,
+    alphaScale: 0.34,
+    isMovingFast: false,
+  };
 }
 
 export const CinematicIntro: React.FC<CinematicIntroProps> = ({
@@ -86,7 +243,7 @@ export const CinematicIntro: React.FC<CinematicIntroProps> = ({
   onComplete,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const particlesRef = useRef<KineticParticle[]>([]);
+  const particlesRef = useRef<MorphParticle[]>([]);
   const modeRef = useRef<IntroMode>(initialMode);
   const startTimeRef = useRef<number>(0);
   const exitingRef = useRef<boolean>(false);
@@ -98,6 +255,17 @@ export const CinematicIntro: React.FC<CinematicIntroProps> = ({
     setMode(initialMode);
     modeRef.current = initialMode;
   }, [initialMode, isOpen]);
+
+  const triggerExit = () => {
+    if (exitingRef.current) return;
+    exitingRef.current = true;
+    setIsExiting(true);
+    window.setTimeout(() => {
+      exitingRef.current = false;
+      setIsExiting(false);
+      onComplete();
+    }, EXIT_FADE_MS);
+  };
 
   useEffect(() => {
     if (!isOpen) return;
@@ -111,17 +279,6 @@ export const CinematicIntro: React.FC<CinematicIntroProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen]);
-
-  const triggerExit = () => {
-    if (exitingRef.current) return;
-    exitingRef.current = true;
-    setIsExiting(true);
-    window.setTimeout(() => {
-      exitingRef.current = false;
-      setIsExiting(false);
-      onComplete();
-    }, EXIT_FADE_MS);
-  };
 
   const handleReplay = () => {
     exitingRef.current = false;
@@ -168,10 +325,9 @@ export const CinematicIntro: React.FC<CinematicIntroProps> = ({
     resize();
     window.addEventListener('resize', resize);
 
-    // Responsive particle density tuned for 60fps across desktop & mobile
-    const targetCount = width < 640 ? 2100 : 3800;
-    if (particlesRef.current.length !== targetCount) {
-      particlesRef.current = buildParticles(targetCount);
+    const targetCount = width < 640 ? 2000 : 3500;
+    if (particlesRef.current.length === 0) {
+      particlesRef.current = buildMorphParticles(targetCount);
     }
     const particles = particlesRef.current;
 
@@ -184,32 +340,43 @@ export const CinematicIntro: React.FC<CinematicIntroProps> = ({
     const drawFrame = (now: number) => {
       const elapsed = Math.max(0, now - startTimeRef.current);
       const currentMode = modeRef.current;
+      const isLoop = currentMode === 'loop';
+      const rawT = isLoop ? (elapsed % DURATION_MS) / DURATION_MS : Math.min(1, elapsed / DURATION_MS);
 
-      // Normalized 1.2s loop phase
-      const rawT = currentMode === 'loop' ? (elapsed % LOOP_MS) / LOOP_MS : Math.min(1, elapsed / LOOP_MS);
-
-      // Pure deep obsidian void background
+      // Deep obsidian void canvas
       ctx.fillStyle = '#030306';
       ctx.fillRect(0, 0, width, height);
 
-      // Subtle atmospheric center vignette glow
       const cx = width * 0.5;
       const cy = height * 0.5;
       const baseScale = Math.min(width, height) * (width < 640 ? 0.36 : 0.34);
 
       if (prefersReducedMotion) {
-        renderPantherMask(ctx, {
-          cx,
-          cy,
-          scale: baseScale,
-          maskAlpha: 1,
-          eyePower: 0.95,
-          goldPower: 0.9,
-          rimPower: 0.85,
-          flarePower: 0.55,
-          sheenPhase: 0,
-        });
-        if (currentMode === 'intro' && elapsed >= LOOP_MS) {
+        if (rawT < 0.5) {
+          renderIronManMask(ctx, {
+            cx,
+            cy,
+            scale: baseScale,
+            maskAlpha: 1,
+            eyePower: 1,
+            rimPower: 0.9,
+            flarePower: 0.45,
+            sheenPhase: 0,
+          });
+        } else {
+          renderPantherMask(ctx, {
+            cx,
+            cy,
+            scale: baseScale,
+            maskAlpha: 1,
+            eyePower: 1,
+            goldPower: 0.9,
+            rimPower: 0.9,
+            flarePower: 0.45,
+            sheenPhase: 0,
+          });
+        }
+        if (!isLoop && elapsed >= DURATION_MS) {
           triggerExit();
           return;
         }
@@ -217,189 +384,184 @@ export const CinematicIntro: React.FC<CinematicIntroProps> = ({
         return;
       }
 
-      // Compute timeline channels across 1.2-second seamless curve
-      // 0.00–0.46: Kinetic swirling convergence
-      // 0.46–0.78: Metallic lock, glowing eyes, gold triangles, anamorphic flare
-      // 0.78–1.00: Seamless dispersion back to orbit (loop mode) OR peak hold into dissolve (intro mode)
-      const isLoop = currentMode === 'loop';
+      // Smooth camera zoom punch across the 5-second act structure
+      let cameraZoom = 1.0;
+      if (rawT < 0.22) {
+        cameraZoom = 0.9 + easeOutExpo(rawT / 0.22) * 0.1;
+      } else if (rawT < 0.42) {
+        cameraZoom = 1.0 + ((rawT - 0.22) / 0.20) * 0.045;
+      } else if (rawT < 0.62) {
+        // Dramatic pullback + punch during the nanotech mask switch
+        const mt = (rawT - 0.42) / 0.20;
+        cameraZoom = 1.045 - Math.sin(mt * Math.PI) * 0.095;
+      } else if (rawT < 0.88) {
+        cameraZoom = 1.0 + ((rawT - 0.62) / 0.26) * 0.055;
+      } else {
+        cameraZoom = isLoop
+          ? 1.055 - easeInCubic((rawT - 0.88) / 0.12) * 0.155
+          : 1.055 + easeOutExpo((rawT - 0.88) / 0.12) * 0.08;
+      }
+      const scale = baseScale * cameraZoom;
 
-      const gatherPhase = clamp01(rawT / 0.46);
-      const dispersePhase = isLoop ? clamp01((rawT - 0.78) / 0.22) : 0;
-
-      // Camera punch zoom for high-impact fast-paced feel (seamless back to 0.9 at t=1 in loop mode)
-      const cameraPunch = isLoop
-        ? rawT < 0.46
-          ? 0.9 + easeOutExpo(rawT / 0.46) * 0.12
-          : rawT < 0.78
-            ? 1.02 + Math.sin(((rawT - 0.46) / 0.32) * Math.PI) * 0.04
-            : 1.02 - easeInCubic((rawT - 0.78) / 0.22) * 0.12
-        : rawT < 0.5
-          ? 0.9 + easeOutExpo(rawT / 0.5) * 0.1
-          : 1.0 + easeOutQuint((rawT - 0.5) / 0.5) * 0.065;
-      const scale = baseScale * cameraPunch;
-
-      // Subtle ambient radial violet mist pulsing on convergence peak
+      // Subtle atmospheric ambient light transitioning crimson/gold -> vibranium purple
+      const colorShift = clamp01((rawT - 0.42) / 0.18);
       const mistPower = isLoop
-        ? Math.sin(rawT * Math.PI) * 0.44
-        : clamp01(rawT * 1.8) * 0.45;
-      const mist = ctx.createRadialGradient(cx, cy, scale * 0.05, cx, cy, Math.max(width, height) * 0.62);
-      mist.addColorStop(0, `rgba(124, 58, 237, ${mistPower * 0.28})`);
-      mist.addColorStop(0.35, `rgba(139, 92, 246, ${mistPower * 0.11})`);
+        ? Math.sin(rawT * Math.PI) * 0.46
+        : clamp01(rawT * 3.5) * 0.48;
+      const mistR = Math.round(lerp(220, 124, colorShift));
+      const mistG = Math.round(lerp(38, 58, colorShift));
+      const mistB = Math.round(lerp(38, 237, colorShift));
+      const mist = ctx.createRadialGradient(cx, cy, scale * 0.05, cx, cy, Math.max(width, height) * 0.65);
+      mist.addColorStop(0, `rgba(${mistR}, ${mistG}, ${mistB}, ${(mistPower * 0.30).toFixed(3)})`);
+      mist.addColorStop(0.4, `rgba(201, 169, 97, ${(mistPower * 0.08).toFixed(3)})`);
       mist.addColorStop(1, 'rgba(3, 3, 6, 0)');
       ctx.fillStyle = mist;
       ctx.fillRect(0, 0, width, height);
 
-      // Mask materialization curves
-      const maskRevealIn = clamp01((rawT - 0.30) / 0.24);
-      const maskRevealOut = isLoop ? 1 - easeInCubic(clamp01((rawT - 0.76) / 0.18)) : 1;
-      const maskAlpha = easeOutExpo(maskRevealIn) * maskRevealOut;
+      // ─── ACT 1: Iron Man Mark Helmet (Gold & Crimson Red) ───
+      const imAlphaIn = easeOutExpo(clamp01((rawT - 0.13) / 0.11));
+      const imAlphaOut = 1 - easeInCubic(clamp01((rawT - 0.39) / 0.10));
+      const imAlpha = imAlphaIn * imAlphaOut;
+      const imEyePower = easeOutExpo(clamp01((rawT - 0.16) / 0.07)) * imAlphaOut;
+      const imRimPower = clamp01((rawT - 0.10) / 0.12) * imAlphaOut;
+      let imFlare = 0;
+      if (rawT >= 0.21 && rawT <= 0.38) {
+        imFlare = Math.pow(Math.sin(((rawT - 0.21) / 0.17) * Math.PI), 1.3);
+      }
+      const imSheen = -1.4 + clamp01((rawT - 0.18) / 0.20) * 2.8;
 
-      const eyeRevealIn = clamp01((rawT - 0.38) / 0.14);
-      const eyePower = easeOutExpo(eyeRevealIn) * maskRevealOut;
-
-      const goldRevealIn = clamp01((rawT - 0.42) / 0.18);
-      const goldPower = easeOutExpo(goldRevealIn) * maskRevealOut;
-
-      const rimPower = clamp01((rawT - 0.22) / 0.28) * maskRevealOut;
-
-      // Sharp horizontal anamorphic flare flash around peak lock (0.50–0.74)
-      let flarePower = 0;
-      if (rawT >= 0.46 && rawT <= 0.80) {
-        const ft = (rawT - 0.46) / 0.34;
-        flarePower = Math.sin(ft * Math.PI);
-        flarePower = Math.pow(flarePower, 1.35);
-      } else if (!isLoop && rawT > 0.80) {
-        flarePower = 0.28 + 0.15 * Math.sin((rawT - 0.8) * Math.PI * 2);
+      if (imAlpha > 0.005 || imEyePower > 0.005) {
+        renderIronManMask(ctx, {
+          cx,
+          cy,
+          scale,
+          maskAlpha: imAlpha,
+          eyePower: imEyePower,
+          rimPower: imRimPower,
+          flarePower: imFlare,
+          sheenPhase: imSheen,
+        });
       }
 
-      // Specular metallic light sweep across armor plates
-      const sheenPhase = rawT < 0.42 ? -1.4 : -1.4 + clamp01((rawT - 0.42) / 0.42) * 2.8;
+      // ─── ACT 2 & 3: Black Panther Mask (Vibranium Purple & Gold) ───
+      const bpAlphaIn = easeOutExpo(clamp01((rawT - 0.56) / 0.11));
+      const bpAlphaOut = isLoop ? 1 - easeInCubic(clamp01((rawT - 0.86) / 0.08)) : 1;
+      const bpAlpha = bpAlphaIn * bpAlphaOut;
+      const bpEyePower = easeOutExpo(clamp01((rawT - 0.60) / 0.08)) * bpAlphaOut;
+      const bpGoldPower = easeOutExpo(clamp01((rawT - 0.62) / 0.10)) * bpAlphaOut;
+      const bpRimPower = clamp01((rawT - 0.53) / 0.12) * bpAlphaOut;
+      let bpFlare = 0;
+      if (rawT >= 0.63 && rawT <= 0.86) {
+        bpFlare = Math.pow(Math.sin(((rawT - 0.63) / 0.23) * Math.PI), 1.35);
+      } else if (!isLoop && rawT > 0.86) {
+        bpFlare = 0.24 + 0.14 * Math.sin(((rawT - 0.86) / 0.14) * Math.PI);
+      }
+      const bpSheen = -1.4 + clamp01((rawT - 0.62) / 0.24) * 2.8;
 
-      // Render sculpted metallic mask beneath the foreground kinetic particles
-      renderPantherMask(ctx, {
-        cx,
-        cy,
-        scale,
-        maskAlpha,
-        eyePower,
-        goldPower,
-        rimPower,
-        flarePower: flarePower * 0.9,
-        sheenPhase,
-      });
+      if (bpAlpha > 0.005 || bpEyePower > 0.005) {
+        renderPantherMask(ctx, {
+          cx,
+          cy,
+          scale,
+          maskAlpha: bpAlpha,
+          eyePower: bpEyePower,
+          goldPower: bpGoldPower,
+          rimPower: bpRimPower,
+          flarePower: bpFlare,
+          sheenPhase: bpSheen,
+        });
+      }
 
-      // Render swirling kinetic vibranium purple & gold sand particles with velocity streaks
+      // ─── Kinetic Morph Particles & High-Speed Velocity Streaks ───
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
 
-      const prevT = isLoop ? (rawT - 0.022 + 1) % 1 : Math.max(0, rawT - 0.022);
-      const prevGather = clamp01(prevT / 0.46);
-      const prevDisperse = isLoop ? clamp01((prevT - 0.78) / 0.22) : 0;
-
-      // Particle visibility stays strong during swirl & dispersion, crisp sparkling shell on lock
-      const lockDim = maskAlpha > 0.65 ? 1 - (maskAlpha - 0.65) * 1.45 : 1;
+      const prevT = isLoop ? (rawT - 0.008 + 1) % 1 : Math.max(0, rawT - 0.008);
+      const maskSolidPeak = Math.max(imAlpha, bpAlpha);
+      const restingDim = maskSolidPeak > 0.68 ? 1 - (maskSolidPeak - 0.68) * 1.4 : 1;
 
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
-        const tLocal = clamp01((gatherPhase - p.stagger) / (1 - p.stagger));
-        const easeIn = easeOutExpo(tLocal);
-        const easeOut = easeInCubic(dispersePhase);
-
-        // Mathematically seamless orbital path: t=0 and t=1 evaluate identically
-        const orbitBlend = isLoop ? Math.max(1 - easeIn, easeOut) : 1 - easeIn;
-        const targetX = cx + p.target.nx * scale;
-        const targetY = cy + p.target.ny * scale;
-
-        const orbitAngle = p.startAngle + p.swirlTurns * orbitBlend;
-        const orbitRad = scale * p.startRadius * Math.pow(orbitBlend, 0.82);
-
-        const x =
-          targetX * (1 - orbitBlend) +
-          (cx + Math.cos(orbitAngle) * orbitRad) * orbitBlend +
-          Math.sin(rawT * Math.PI * 2 + p.driftPhase) * (1 - orbitBlend) * scale * 0.006;
-        const y =
-          targetY * (1 - orbitBlend) +
-          (cy + Math.sin(orbitAngle) * orbitRad) * orbitBlend +
-          Math.cos(rawT * Math.PI * 2 + p.driftPhase) * (1 - orbitBlend) * scale * 0.006;
-
-        // Previous frame position for razor-sharp high-speed motion blur streaks
-        const ptLocal = clamp01((prevGather - p.stagger) / (1 - p.stagger));
-        const pEaseIn = easeOutExpo(ptLocal);
-        const pEaseOut = easeInCubic(prevDisperse);
-        const pOrbitBlend = isLoop ? Math.max(1 - pEaseIn, pEaseOut) : 1 - pEaseIn;
-        const pOrbitAngle = p.startAngle + p.swirlTurns * pOrbitBlend;
-        const pOrbitRad = scale * p.startRadius * Math.pow(pOrbitBlend, 0.82);
-
-        const px = targetX * (1 - pOrbitBlend) + (cx + Math.cos(pOrbitAngle) * pOrbitRad) * pOrbitBlend;
-        const py = targetY * (1 - pOrbitBlend) + (cy + Math.sin(pOrbitAngle) * pOrbitRad) * pOrbitBlend;
-
-        const alphaBase =
-          p.target.kind === 'eye'
-            ? 0.96
-            : p.target.kind === 'gold'
-              ? 0.85
-              : 0.78;
-        const alpha = alphaBase * (0.28 + 0.72 * Math.max(orbitBlend, lockDim));
+        const curr = evaluateParticleAt(p, rawT, isLoop, cx, cy, scale);
+        const alpha = Math.min(0.96, curr.alphaScale * (0.28 + 0.72 * restingDim));
         if (alpha < 0.04) continue;
 
-        const dx = x - px;
-        const dy = y - py;
-        const speedSq = dx * dx + dy * dy;
-
-        if (speedSq > 4 && orbitBlend > 0.04) {
-          ctx.strokeStyle = p.trailColor;
-          ctx.globalAlpha = Math.min(0.85, alpha * 0.75);
-          ctx.lineWidth = p.target.size * 0.9;
-          ctx.beginPath();
-          ctx.moveTo(px, py);
-          ctx.lineTo(x, y);
-          ctx.stroke();
+        if (curr.isMovingFast) {
+          const prev = evaluateParticleAt(p, prevT, isLoop, cx, cy, scale);
+          const dx = curr.x - prev.x;
+          const dy = curr.y - prev.y;
+          if (dx * dx + dy * dy > 3) {
+            ctx.strokeStyle = lerpRgbString(p.imColor, p.bpColor, curr.colorT, Math.min(0.82, alpha * 0.78));
+            ctx.lineWidth = curr.size * 0.92;
+            ctx.beginPath();
+            ctx.moveTo(prev.x, prev.y);
+            ctx.lineTo(curr.x, curr.y);
+            ctx.stroke();
+          }
         }
 
-        ctx.fillStyle = p.color;
-        ctx.globalAlpha = alpha;
-        const r = p.target.size * (0.85 + orbitBlend * 0.55);
-        ctx.fillRect(x - r * 0.5, y - r * 0.5, r, r);
+        ctx.fillStyle = lerpRgbString(p.imColor, p.bpColor, curr.colorT, alpha);
+        const r = curr.size;
+        ctx.fillRect(curr.x - r * 0.5, curr.y - r * 0.5, r, r);
       }
-
       ctx.restore();
 
-      // Razor shockwave ring right as the mask locks into metallic solid form (0.44–0.70)
-      if (rawT >= 0.44 && rawT <= 0.72) {
-        const wt = (rawT - 0.44) / 0.28;
-        const waveR = scale * (0.35 + easeOutExpo(wt) * 1.65);
-        const waveAlpha = (1 - wt) * 0.42;
+      // ─── Shockwave Rings (Iron Man lock @ 0.21, Switch pulse @ 0.49, Panther lock @ 0.63) ───
+      const drawShockwave = (start: number, dur: number, colorOuter: string, colorInner: string) => {
+        if (rawT < start || rawT > start + dur) return;
+        const wt = (rawT - start) / dur;
+        const waveR = scale * (0.3 + easeOutExpo(wt) * 1.85);
+        const waveA = (1 - wt) * 0.52;
         ctx.save();
         ctx.globalCompositeOperation = 'screen';
-        ctx.strokeStyle = `rgba(139, 92, 246, ${waveAlpha})`;
-        ctx.lineWidth = Math.max(1, (1 - wt) * 3.5);
+        ctx.strokeStyle = `rgba(${colorOuter}, ${waveA.toFixed(3)})`;
+        ctx.lineWidth = Math.max(1, (1 - wt) * 4);
         ctx.beginPath();
         ctx.arc(cx, cy, waveR, 0, Math.PI * 2);
         ctx.stroke();
 
-        ctx.strokeStyle = `rgba(201, 169, 97, ${waveAlpha * 0.55})`;
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = `rgba(${colorInner}, ${(waveA * 0.65).toFixed(3)})`;
+        ctx.lineWidth = 1.25;
         ctx.beginPath();
-        ctx.arc(cx, cy, waveR * 0.94, 0, Math.PI * 2);
+        ctx.arc(cx, cy, waveR * 0.92, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.restore();
+      };
+
+      drawShockwave(0.20, 0.14, '239, 68, 68', '245, 197, 66');
+      drawShockwave(0.47, 0.15, '139, 92, 246', '239, 68, 68');
+      drawShockwave(0.62, 0.14, '139, 92, 246', '201, 169, 97');
+
+      // Subtle high-impact flash right at the Iron Man → Black Panther switch peak (0.48–0.56)
+      if (rawT >= 0.48 && rawT <= 0.56) {
+        const ft = Math.sin(((rawT - 0.48) / 0.08) * Math.PI);
+        const flash = ctx.createRadialGradient(cx, cy, 0, cx, cy, scale * 1.35);
+        flash.addColorStop(0, `rgba(245, 243, 255, ${(ft * 0.34).toFixed(3)})`);
+        flash.addColorStop(0.35, `rgba(139, 92, 246, ${(ft * 0.22).toFixed(3)})`);
+        flash.addColorStop(0.65, `rgba(201, 169, 97, ${(ft * 0.10).toFixed(3)})`);
+        flash.addColorStop(1, 'rgba(3, 3, 6, 0)');
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.fillStyle = flash;
+        ctx.fillRect(0, 0, width, height);
         ctx.restore();
       }
 
-      // Subtle high-contrast optical vignette keeping obsidian edges pure black
+      // Cinema obsidian vignette framing edges cleanly
       const vig = ctx.createRadialGradient(
         cx,
         cy,
         Math.min(width, height) * 0.3,
         cx,
         cy,
-        Math.max(width, height) * 0.78
+        Math.max(width, height) * 0.8
       );
       vig.addColorStop(0, 'rgba(3, 3, 6, 0)');
       vig.addColorStop(1, 'rgba(2, 2, 4, 0.72)');
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, width, height);
 
-      if (currentMode === 'intro' && elapsed >= LOOP_MS) {
+      if (!isLoop && elapsed >= DURATION_MS) {
         triggerExit();
         return;
       }
@@ -427,9 +589,9 @@ export const CinematicIntro: React.FC<CinematicIntroProps> = ({
           className="fixed inset-0 z-[100] bg-[#030306] overflow-hidden select-none print:hidden"
           role="dialog"
           aria-modal="true"
-          aria-label="Portfolio intro motion graphic"
+          aria-label="Iron Man to Black Panther portfolio intro"
         >
-          {/* Full-bleed motion graphic canvas — zero text or watermarks inside the frame */}
+          {/* Pure full-bleed motion graphic canvas — zero text or watermarks inside */}
           <canvas
             ref={canvasRef}
             className="block w-full h-full"
@@ -442,13 +604,13 @@ export const CinematicIntro: React.FC<CinematicIntroProps> = ({
           <button
             type="button"
             onClick={triggerExit}
-            aria-label="Close intro"
-            className="absolute top-5 right-5 z-10 w-10 h-10 rounded-md bg-[#0A0912]/70 border border-[#2A3038] text-[#B8B5AD] hover:text-[#F5F3EE] hover:border-[#8B5CF6] transition-colors flex items-center justify-center backdrop-blur-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
+            aria-label="Skip intro"
+            className="absolute top-5 right-5 z-10 w-10 h-10 rounded-md bg-[#0A0912]/70 border border-[#2A3038] text-[#B8B5AD] hover:text-[#F5F3EE] hover:border-[#C9A961] transition-colors flex items-center justify-center backdrop-blur-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A961]"
           >
             <X className="w-4 h-4" />
           </button>
 
-          {/* Discreet playback controls tucked at bottom-right (only visible in loop mode or on hover) */}
+          {/* Discreet corner controls (always subtle in loop mode, hover-reveal in intro mode) */}
           <div
             className={`absolute bottom-5 right-5 z-10 flex items-center gap-2 transition-opacity duration-200 ${
               mode === 'loop' ? 'opacity-100' : 'opacity-0 hover:opacity-100 focus-within:opacity-100'
@@ -463,15 +625,15 @@ export const CinematicIntro: React.FC<CinematicIntroProps> = ({
                   : 'bg-[#0A0912]/75 border-[#2A3038] text-[#B8B5AD] hover:text-[#F5F3EE] hover:border-[#C9A961]'
               }`}
             >
-              {mode === 'loop' ? <Repeat className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+              <Repeat className="w-3.5 h-3.5" />
               <span>{mode === 'loop' ? 'Looping' : 'Loop'}</span>
             </button>
 
             <button
               type="button"
               onClick={handleReplay}
-              aria-label="Replay intro"
-              className="h-9 px-3 rounded-md bg-[#0A0912]/75 border border-[#2A3038] text-xs font-sans font-medium text-[#B8B5AD] hover:text-[#F5F3EE] hover:border-[#C9A961] transition-colors flex items-center gap-1.5 backdrop-blur-sm cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
+              aria-label="Replay 5s intro"
+              className="h-9 px-3 rounded-md bg-[#0A0912]/75 border border-[#2A3038] text-xs font-sans font-medium text-[#B8B5AD] hover:text-[#F5F3EE] hover:border-[#C9A961] transition-colors flex items-center gap-1.5 backdrop-blur-sm cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A961]"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Replay</span>

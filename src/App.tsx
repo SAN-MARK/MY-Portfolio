@@ -81,7 +81,7 @@ export default function App() {
 
   return (
     <div className={`min-h-screen bg-[#0F1419] text-[#F5F3EE] relative selection:bg-[#C9A961] selection:text-[#0F1419] ${scanlinesEnabled ? 'scanlines-overlay' : ''} ${isLightMode ? 'light-mode' : ''}`}>
-      {/* Ultra-Fast 1.2s Cinematic Black Panther Vibranium Intro */}
+      {/* 5-Second Cinematic Iron Man Mark → Black Panther Vibranium Intro */}
       <CinematicIntro
         isOpen={introOpen}
         initialMode={introMode}
@@ -232,11 +232,11 @@ export default function App() {
             setIntroMode('loop');
             setIntroOpen(true);
           }}
-          aria-label="Play seamless motion graphic loop"
-          className="flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-[#0A0912]/95 border border-[#8B5CF6]/50 text-[#EDE9FE] shadow-xl backdrop-blur-md hover:border-[#8B5CF6] hover:bg-[#8B5CF6]/15 transition-colors text-xs font-sans font-semibold cursor-pointer whitespace-nowrap shrink-0"
+          aria-label="Play 5s Iron Man to Black Panther intro loop"
+          className="flex items-center gap-1.5 h-9 px-3.5 rounded-md bg-[#0A0912]/95 border border-[#8B5CF6]/50 text-[#EDE9FE] shadow-xl backdrop-blur-md hover:border-[#8B5CF6] hover:bg-[#8B5CF6]/15 transition-colors text-xs font-sans font-semibold cursor-pointer whitespace-nowrap shrink-0"
         >
           <Play className="w-3.5 h-3.5 text-[#8B5CF6] fill-[#8B5CF6]" />
-          <span>Intro Loop</span>
+          <span>5s Intro</span>
         </button>
       </div>
     </div>
