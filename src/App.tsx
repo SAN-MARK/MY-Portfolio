@@ -21,6 +21,8 @@ import { AiAssistantModal } from './components/AiAssistantModal';
 import { CustomCursor } from './components/CustomCursor';
 import { SEO } from './components/SEO';
 import { ScrollReveal } from './components/ScrollReveal';
+import { CinematicIntro, IntroMode } from './components/CinematicIntro';
+import { Play } from 'lucide-react';
 import { ProjectItem } from './types';
 import { soundEffects } from './utils/audio';
 
@@ -34,6 +36,8 @@ export default function App() {
   const [scanlinesEnabled, setScanlinesEnabled] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [isLightMode, setIsLightMode] = useState(false);
+  const [introOpen, setIntroOpen] = useState(true);
+  const [introMode, setIntroMode] = useState<IntroMode>('intro');
 
   // Active section scroll observer
   useEffect(() => {
@@ -77,6 +81,13 @@ export default function App() {
 
   return (
     <div className={`min-h-screen bg-[#0F1419] text-[#F5F3EE] relative selection:bg-[#C9A961] selection:text-[#0F1419] ${scanlinesEnabled ? 'scanlines-overlay' : ''} ${isLightMode ? 'light-mode' : ''}`}>
+      {/* Ultra-Fast 1.2s Cinematic Black Panther Vibranium Intro */}
+      <CinematicIntro
+        isOpen={introOpen}
+        initialMode={introMode}
+        onComplete={() => setIntroOpen(false)}
+      />
+
       {/* Dynamic SEO & Open Graph Meta Tags */}
       <SEO />
 
@@ -199,17 +210,33 @@ export default function App() {
         onClose={() => setAiModalOpen(false)}
       />
 
-      {/* Floating Ask AI Twin Quick Trigger Button at bottom-right */}
-      <div className="fixed bottom-6 left-6 z-40 hidden sm:block">
+      {/* Floating Quick Triggers at bottom-left */}
+      <div className="fixed bottom-5 left-5 z-40 flex items-center gap-2 print:hidden">
         <button
+          type="button"
           onClick={() => {
             soundEffects.playBeep();
             setAiModalOpen(true);
           }}
-          className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#1A1F26] border border-[#2A3038] text-[#C9A961] shadow-xl backdrop-blur-md hover:scale-105 transition-all text-xs font-sans group cursor-pointer"
+          className="hidden sm:flex items-center gap-2 h-9 px-3.5 rounded-full bg-[#1A1F26]/95 border border-[#2A3038] text-[#C9A961] shadow-xl backdrop-blur-md hover:border-[#C9A961] transition-colors text-xs font-sans font-semibold cursor-pointer whitespace-nowrap shrink-0"
         >
-          <span className="material-symbols-outlined text-base animate-pulse">smart_toy</span>
-          <span className="font-bold">Ask AI Twin</span>
+          <span className="material-symbols-outlined text-base">smart_toy</span>
+          <span>Ask AI Twin</span>
+        </button>
+
+        <button
+          type="button"
+          id="replay_motion_intro_btn"
+          onClick={() => {
+            soundEffects.playClick();
+            setIntroMode('loop');
+            setIntroOpen(true);
+          }}
+          aria-label="Play seamless motion graphic loop"
+          className="flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-[#0A0912]/95 border border-[#8B5CF6]/50 text-[#EDE9FE] shadow-xl backdrop-blur-md hover:border-[#8B5CF6] hover:bg-[#8B5CF6]/15 transition-colors text-xs font-sans font-semibold cursor-pointer whitespace-nowrap shrink-0"
+        >
+          <Play className="w-3.5 h-3.5 text-[#8B5CF6] fill-[#8B5CF6]" />
+          <span>Intro Loop</span>
         </button>
       </div>
     </div>
