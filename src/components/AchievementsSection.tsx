@@ -24,8 +24,8 @@ export const AchievementsSection: React.FC = () => {
           <div className="inline-flex items-center gap-3 px-4 py-2.5 rounded-[8px] bg-[#1A1F26] border border-[#2A3038] self-start md:self-auto">
             <span className="w-2.5 h-2.5 rounded-full bg-[#C9A961] animate-pulse" />
             <div className="text-xs font-sans">
-              <span className="text-[#F5F3EE] font-bold block">6,000+ LinkedIn Community</span>
-              <span className="text-[#8FA3B8] block text-[11px]">Milestone Achieved // Top Student Voice</span>
+              <span className="text-[#F5F3EE] font-bold block">7.1K+ LinkedIn Community</span>
+              <span className="text-[#8FA3B8] block text-[11px]">Top 40 / 50,000 Tata TYSIC • 200K+ X Reach</span>
             </div>
           </div>
         </div>
@@ -109,11 +109,13 @@ export const AchievementsSection: React.FC = () => {
         </div>
 
         {/* Other Achievements Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {OTHER_ACHIEVEMENTS.map((item) => (
             <div
               key={item.id}
-              className="unified-card flex flex-col justify-between"
+              className={`unified-card flex flex-col justify-between ${
+                item.id === 'tata_tysic' ? 'sm:col-span-2 lg:col-span-2' : ''
+              }`}
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between">

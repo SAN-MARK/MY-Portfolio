@@ -30,18 +30,28 @@ export const INNOVARA_ACHIEVEMENT: Achievement = {
 
 export const OTHER_ACHIEVEMENTS = [
   {
-    id: "linkedin_community",
+    id: "tata_tysic",
     number: "01",
-    badge: "6,000+ MILESTONE",
-    title: "6,000+ LinkedIn Network Milestone",
+    badge: "TOP 40 / 50,000",
+    title: "Tata TYSIC — Top 40 Finalist",
+    host: "National Innovation Challenge • Rank 5 Momentum",
+    description: "Selected among the Top 40 out of 50,000+ participants nationwide, backed by 8+ shipped apps, 3.7M AI tokens built, 5 internships, and 200K+ X reach.",
+    date: "2026",
+    link: "https://www.linkedin.com/in/sanjeeveditor2008/"
+  },
+  {
+    id: "linkedin_community",
+    number: "02",
+    badge: "7.1K+ MILESTONE",
+    title: "7.1K+ LinkedIn Network Milestone",
     host: "Top Student Voice & Tech Community",
-    description: "Built an engaged professional network of 6,000+ software engineers, founders, and tech recruiters actively reading and engaging with daily engineering dispatches.",
-    date: "October 2026",
+    description: "Built an engaged professional network of 7.1K+ software engineers, founders, and tech recruiters actively reading and engaging with daily engineering dispatches.",
+    date: "2026",
     link: "https://www.linkedin.com/in/sanjeeveditor2008/"
   },
   {
     id: "brain_code",
-    number: "02",
+    number: "03",
     badge: "3RD PLACE",
     title: "Brain Code 2026 — Web Designing",
     host: "Prof. Dhanapalan College of Science & Management, Padur",
@@ -51,7 +61,7 @@ export const OTHER_ACHIEVEMENTS = [
   },
   {
     id: "coscian",
-    number: "03",
+    number: "04",
     badge: "PARTICIPATION",
     title: "Technical Symposium — COSCIAN '26",
     host: "Department of Computer Science",
@@ -61,7 +71,7 @@ export const OTHER_ACHIEVEMENTS = [
   },
   {
     id: "python_ml",
-    number: "04",
+    number: "05",
     badge: "5-DAY WORKSHOP",
     title: "Code to Cognition: Python & ML",
     host: "PERI College x Approtech R&D Solutions",

@@ -22,7 +22,8 @@ import { CustomCursor } from './components/CustomCursor';
 import { SEO } from './components/SEO';
 import { ScrollReveal } from './components/ScrollReveal';
 import { CinematicIntro, IntroMode } from './components/CinematicIntro';
-import { Play } from 'lucide-react';
+import { RecapIntro } from './components/RecapIntro';
+import { Play, Sparkles } from 'lucide-react';
 import { ProjectItem } from './types';
 import { soundEffects } from './utils/audio';
 
@@ -36,8 +37,15 @@ export default function App() {
   const [scanlinesEnabled, setScanlinesEnabled] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [isLightMode, setIsLightMode] = useState(false);
-  const [introOpen, setIntroOpen] = useState(true);
+  const [introOpen, setIntroOpen] = useState(false);
   const [introMode, setIntroMode] = useState<IntroMode>('intro');
+  const [recapOpen, setRecapOpen] = useState(() => {
+    try {
+      return sessionStorage.getItem('recap_played') !== 'true';
+    } catch {
+      return true;
+    }
+  });
 
   // Active section scroll observer
   useEffect(() => {
@@ -81,6 +89,12 @@ export default function App() {
 
   return (
     <div className={`min-h-screen bg-[#0F1419] text-[#F5F3EE] relative selection:bg-[#C9A961] selection:text-[#0F1419] ${scanlinesEnabled ? 'scanlines-overlay' : ''} ${isLightMode ? 'light-mode' : ''}`}>
+      {/* 14-Second 2026 Portfolio Recap Intro (auto-plays once per session) */}
+      <RecapIntro
+        isOpen={recapOpen}
+        onComplete={() => setRecapOpen(false)}
+      />
+
       {/* 5-Second Cinematic Iron Man Mark → Black Panther Vibranium Intro */}
       <CinematicIntro
         isOpen={introOpen}
@@ -226,9 +240,25 @@ export default function App() {
 
         <button
           type="button"
+          id="replay_recap_intro_btn"
+          onClick={() => {
+            soundEffects.playClick();
+            setIntroOpen(false);
+            setRecapOpen(true);
+          }}
+          aria-label="Play 2026 portfolio recap intro"
+          className="flex items-center gap-1.5 h-9 px-3.5 rounded-md bg-[#0E1117]/95 border border-[#C9A961]/55 text-[#F5F3EE] shadow-xl backdrop-blur-md hover:border-[#C9A961] hover:bg-[#C9A961]/15 transition-colors text-xs font-sans font-semibold cursor-pointer whitespace-nowrap shrink-0"
+        >
+          <Sparkles className="w-3.5 h-3.5 text-[#C9A961]" />
+          <span>2026 Recap</span>
+        </button>
+
+        <button
+          type="button"
           id="replay_motion_intro_btn"
           onClick={() => {
             soundEffects.playClick();
+            setRecapOpen(false);
             setIntroMode('loop');
             setIntroOpen(true);
           }}

@@ -73,9 +73,13 @@ KEY PROJECTS
 --------------------------------------------------------------------------------
 ACHIEVEMENTS
 --------------------------------------------------------------------------------
-* 6,000+ LinkedIn Professional Followers & Tech Community Milestone
-  Built an active community of 6,000+ engineers, founders, and tech recruiters
+* 7.1K+ LinkedIn Professional Followers & 200K+ X Reach
+  Built an active community of 7.1K+ engineers, founders, and tech recruiters
   sharing daily full-stack development and UI/UX engineering dispatches.
+
+* Tata TYSIC — Top 40 / 50,000 Finalist (Rank 5 Momentum)
+  Selected among Top 40 nationwide with 8+ shipped apps, 3.7M AI tokens built,
+  and 5 internships completed.
 
 * INNOVARA'26 — 2nd Place (Startup Tech Pitch) with FindBack
   Won 2nd place inter-collegiate startup pitch competing against 3rd-year teams.

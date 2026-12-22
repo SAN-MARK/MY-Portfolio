@@ -7,7 +7,7 @@ export const PROFILE_DATA = {
   bio: "Founder of FindBack. 2nd Place at INNOVARA'26 Startup Tech Pitch. Building thoughtful digital products from first sketch to production — combining rigorous engineering with refined interface design.",
   profileImage: "https://lh3.googleusercontent.com/aida-public/AB6AXuCBcHea4EVeOy5Oi1PeoQ9zE9MubaqW755ib55W0LtHDvpPLCM30sabHjLATKo60OEllwzj0nT36frc_S8BubmsLjpXKSZ1EgKkbS7O93touy3doU7bIjGUg4YMjwgKfYDx_CtkTmkyBSTNfkh6UNenfzHYC0OjasdlWJmHapYi75GY0Qwcv0JxgWS5XOqWeV6p7OcTEp3bhR7qcBjQMhj_eNiWthw1-46ew4Edli81GzQFFzx4osBwGARzQRuzVAozvFvcjLkEyVYC",
   statsSummary: [
-    { label: "6+ LIVE PRODUCTION APPS" },
+    { label: "8+ LIVE PRODUCTION APPS" },
     { label: "40+ FIGMA SCREENS" },
     { label: "17+ TECHNICAL CERTIFICATIONS" },
     { label: "9 GITHUB REPOSITORIES" }
@@ -26,7 +26,7 @@ export const STATS_DATA: StatItem[] = [
     id: "live_apps",
     title: "LIVE DEPLOYED APPS",
     icon: "rocket_launch",
-    value: "6+",
+    value: "8+",
     subValue: "Production",
     subLabel: "web builds live",
     accentColor: "pink"
