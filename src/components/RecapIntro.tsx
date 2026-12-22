@@ -542,7 +542,7 @@ export const RecapIntro: React.FC<RecapIntroProps> = ({ isOpen, onComplete }) =>
   const progressBarRef = useRef<HTMLDivElement | null>(null);
   const percentTextRef = useRef<HTMLSpanElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const maskAssetsRef = useRef<{ ironMan: ProcessedMaskAsset; panther: ProcessedMaskAsset } | null>(null);
+  const maskAssetsRef = useRef<{ ironMan: ProcessedMaskAsset; doom: ProcessedMaskAsset } | null>(null);
 
   const [videoSrc, setVideoSrc] = useState<{ webm: boolean; mp4: boolean } | null>(null);
   const [useVideo, setUseVideo] = useState(false);
@@ -786,11 +786,11 @@ export const RecapIntro: React.FC<RecapIntroProps> = ({ isOpen, onComplete }) =>
         ctx.save();
         ctx.globalAlpha = act3Mix * 0.14;
         const im = maskAssetsRef.current.ironMan;
-        const bp = maskAssetsRef.current.panther;
+        const dm = maskAssetsRef.current.doom;
         const imW = mH * im.aspect;
-        const bpW = mH * bp.aspect;
+        const dmW = mH * dm.aspect;
         ctx.drawImage(im.canvas, cx - minDim * 0.34 - imW * 0.5, cy - mH * 0.52, imW, mH);
-        ctx.drawImage(bp.canvas, cx + minDim * 0.34 - bpW * 0.5, cy - mH * 0.52, bpW, mH);
+        ctx.drawImage(dm.canvas, cx + minDim * 0.34 - dmW * 0.5, cy - mH * 0.52, dmW, mH);
         ctx.restore();
       }
 

@@ -1,6 +1,6 @@
 // Loads, cleans backgrounds, normalizes bounding boxes, detects eye coordinates,
 // and samples weighted particle targets directly from the user-provided Iron Man
-// and Black Panther mask PNG assets.
+// and Dr. Doom mask PNG assets.
 
 export interface RGB {
   r: number;
@@ -18,7 +18,7 @@ export interface SampledPixel {
 
 export interface ProcessedMaskAsset {
   canvas: HTMLCanvasElement;
-  eyeMaskCanvas?: HTMLCanvasElement; // glowing vibranium eyes shaped to transparent eye cutouts
+  eyeMaskCanvas?: HTMLCanvasElement; // glowing arcane eyes aligned to real eye sockets
   aspect: number; // width / height of tightly cropped mask
   leftEye: { nx: number; ny: number };
   rightEye: { nx: number; ny: number };
@@ -27,7 +27,7 @@ export interface ProcessedMaskAsset {
 }
 
 export const IRON_MAN_IMAGE_URL = '/assets/aistudio/image_b93d5d74.png';
-export const BLACK_PANTHER_IMAGE_URL = '/assets/aistudio/image_10bb0eb9.png';
+export const DOOM_IMAGE_URL = '/assets/aistudio/image_2fa923a6.png';
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -39,8 +39,14 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-// Flood-fill outer white background removal for RGB images (preserves interior white/cyan eyes!)
-function removeOuterWhiteBackground(ctx: CanvasRenderingContext2D, w: number, h: number) {
+// Flood-fill outer neutral background removal for RGB images (white or grey backdrops)
+// while strictly preserving interior metallic silver armor and eye details.
+function removeOuterBackground(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  backdrop: 'white' | 'grey'
+) {
   const imageData = ctx.getImageData(0, 0, w, h);
   const data = imageData.data;
   const visited = new Uint8Array(w * h);
@@ -48,14 +54,29 @@ function removeOuterWhiteBackground(ctx: CanvasRenderingContext2D, w: number, h:
   let head = 0;
   let tail = 0;
 
+  // Sample corner pixel as reference for grey backdrop matching
+  const refR = data[0];
+  const refG = data[1];
+  const refB = data[2];
+
   const isBgColor = (idx: number) => {
     const r = data[idx];
     const g = data[idx + 1];
     const b = data[idx + 2];
     const maxC = Math.max(r, g, b);
     const minC = Math.min(r, g, b);
-    // Bright neutral white/off-white background
-    return minC > 224 && maxC - minC < 28;
+
+    if (backdrop === 'white') {
+      return minC > 224 && maxC - minC < 28;
+    }
+
+    // Neutral grey backdrop around #838383 (plus subtle JPEG/compression variance)
+    const neutral = maxC - minC < 28;
+    const nearRef =
+      Math.abs(r - refR) < 46 &&
+      Math.abs(g - refG) < 46 &&
+      Math.abs(b - refB) < 46;
+    return neutral && nearRef && minC > 72 && maxC < 188;
   };
 
   const enqueue = (x: number, y: number) => {
@@ -88,6 +109,17 @@ function removeOuterWhiteBackground(ctx: CanvasRenderingContext2D, w: number, h:
     if (y < h - 1) enqueue(x, y + 1);
   }
 
+  // Also strip isolated 2px outer border compression artifacts on grey-backdrop exports
+  if (backdrop === 'grey') {
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (x < 3 || x >= w - 3 || y < 3 || y >= h - 3) {
+          data[(y * w + x) * 4 + 3] = 0;
+        }
+      }
+    }
+  }
+
   // Soft 1-pixel anti-alias de-fringe on border pixels touching transparent background
   const alphaCopy = new Uint8Array(w * h);
   for (let i = 0; i < w * h; i++) alphaCopy[i] = data[i * 4 + 3];
@@ -106,14 +138,21 @@ function removeOuterWhiteBackground(ctx: CanvasRenderingContext2D, w: number, h:
         const r = data[idx];
         const g = data[idx + 1];
         const b = data[idx + 2];
+        const maxC = Math.max(r, g, b);
+        const minC = Math.min(r, g, b);
         const lum = r * 0.299 + g * 0.587 + b * 0.114;
-        if (lum > 185) {
-          // Attenuate white halo seamlessly into obsidian void
+
+        if (backdrop === 'white' && lum > 185) {
           const fade = Math.max(0, Math.min(1, (245 - lum) / 60));
           data[idx + 3] = Math.round(data[idx + 3] * fade);
           data[idx] = Math.round(r * fade);
           data[idx + 1] = Math.round(g * fade);
           data[idx + 2] = Math.round(b * fade);
+        } else if (backdrop === 'grey' && maxC - minC < 26 && lum > 75 && lum < 175) {
+          data[idx + 3] = Math.round(data[idx + 3] * 0.28);
+          data[idx] = Math.round(r * 0.35);
+          data[idx + 1] = Math.round(g * 0.35);
+          data[idx + 2] = Math.round(b * 0.35);
         }
       }
     }
@@ -150,11 +189,14 @@ function getAlphaBounds(ctx: CanvasRenderingContext2D, w: number, h: number) {
   return { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 };
 }
 
-// Builds a glowing vibranium purple eye cutout canvas strictly for interior transparent eye holes
-function buildInteriorEyeGlowCanvas(
-  croppedCanvas: HTMLCanvasElement,
-  kind: 'purple'
-): { eyeCanvas: HTMLCanvasElement; leftEye: { nx: number; ny: number }; rightEye: { nx: number; ny: number }; eyePoints: SampledPixel[] } {
+// Detects Dr. Doom's recessed warm sclera/amber eyes inside the silver faceplate eye sockets
+// and creates an emerald-green arcane glow overlay aligned strictly to those eye slits.
+function buildDoomEyeGlowCanvas(croppedCanvas: HTMLCanvasElement): {
+  eyeCanvas: HTMLCanvasElement;
+  leftEye: { nx: number; ny: number };
+  rightEye: { nx: number; ny: number };
+  eyePoints: SampledPixel[];
+} {
   const w = croppedCanvas.width;
   const h = croppedCanvas.height;
   const srcCtx = croppedCanvas.getContext('2d');
@@ -162,91 +204,75 @@ function buildInteriorEyeGlowCanvas(
   eyeCanvas.width = w;
   eyeCanvas.height = h;
   const ectx = eyeCanvas.getContext('2d');
+
   if (!srcCtx || !ectx) {
     return {
       eyeCanvas,
-      leftEye: { nx: -0.22, ny: 0 },
-      rightEye: { nx: 0.22, ny: 0 },
+      leftEye: { nx: -0.09, ny: -0.04 },
+      rightEye: { nx: 0.09, ny: -0.04 },
       eyePoints: [],
     };
   }
 
   const data = srcCtx.getImageData(0, 0, w, h).data;
-  const outer = new Uint8Array(w * h);
-  const queue = new Int32Array(w * h);
-  let head = 0;
-  let tail = 0;
-
-  const enqueueOuter = (x: number, y: number) => {
-    const p = y * w + x;
-    if (outer[p]) return;
-    if (data[p * 4 + 3] < 40) {
-      outer[p] = 1;
-      queue[tail++] = p;
-    }
-  };
-
-  for (let x = 0; x < w; x++) {
-    enqueueOuter(x, 0);
-    enqueueOuter(x, h - 1);
-  }
-  for (let y = 0; y < h; y++) {
-    enqueueOuter(0, y);
-    enqueueOuter(w - 1, y);
-  }
-
-  while (head < tail) {
-    const p = queue[head++];
-    const x = p % w;
-    const y = (p - x) / w;
-    if (x > 0) enqueueOuter(x - 1, y);
-    if (x < w - 1) enqueueOuter(x + 1, y);
-    if (y > 0) enqueueOuter(x, y - 1);
-    if (y < h - 1) enqueueOuter(x, y + 1);
-  }
-
-  // Interior transparent pixels = eye openings!
   const outImg = ectx.createImageData(w, h);
   const od = outImg.data;
+
   let lx = 0, ly = 0, lc = 0;
   let rx = 0, ry = 0, rc = 0;
   const eyePoints: SampledPixel[] = [];
 
-  for (let y = Math.floor(h * 0.34); y < Math.floor(h * 0.64); y++) {
-    for (let x = 0; x < w; x++) {
-      const p = y * w + x;
-      if (outer[p] === 0 && data[p * 4 + 3] < 160) {
-        if (x < w * 0.5) {
-          lx += x; ly += y; lc++;
-        } else {
-          rx += x; ry += y; rc++;
-        }
-        const idx = p * 4;
-        if (kind === 'purple') {
-          // Intense glowing vibranium violet core
-          od[idx] = 196;
-          od[idx + 1] = 175;
-          od[idx + 2] = 255;
-          od[idx + 3] = 255;
-        }
-        if (Math.random() < 0.16) {
-          eyePoints.push({
-            nx: (x - w / 2) / h,
-            ny: (y - h / 2) / h,
-            size: 1.5 + Math.random() * 1.4,
-            color: Math.random() > 0.38 ? { r: 237, g: 233, b: 254 } : { r: 139, g: 92, b: 246 },
-            isSpecial: true,
-          });
-        }
+  const yMin = Math.floor(h * 0.34);
+  const yMax = Math.floor(h * 0.56);
+  const xMin = Math.floor(w * 0.25);
+  const xMax = Math.floor(w * 0.75);
+
+  for (let y = yMin; y < yMax; y++) {
+    for (let x = xMin; x < xMax; x++) {
+      const idx = (y * w + x) * 4;
+      if (data[idx + 3] < 140) continue;
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+
+      // Warm eye-white / amber iris pixels inside Doom's recessed sockets (distinct from neutral silver)
+      const isEyeSlit = r > 115 && r - b > 16 && g > 68 && r - g < 62;
+      if (!isEyeSlit) continue;
+
+      if (x < w * 0.5) {
+        lx += x; ly += y; lc++;
+      } else {
+        rx += x; ry += y; rc++;
+      }
+
+      // Luminous arcane emerald-white eye glow
+      od[idx] = 167;
+      od[idx + 1] = 243;
+      od[idx + 2] = 208;
+      od[idx + 3] = 235;
+
+      if (Math.random() < 0.28) {
+        eyePoints.push({
+          nx: (x - w / 2) / h,
+          ny: (y - h / 2) / h,
+          size: 1.5 + Math.random() * 1.4,
+          color: Math.random() > 0.35 ? { r: 134, g: 239, b: 172 } : { r: 34, g: 197, b: 94 },
+          isSpecial: true,
+        });
       }
     }
   }
 
-  // Paint glowing eye base + bright center highlight inside eye cutout
   ectx.putImageData(outImg, 0, 0);
 
-  const leftEye = lc > 0 ? { nx: (lx / lc - w / 2) / h, ny: (ly / lc - h / 2) / h } : { nx: -0.22, ny: 0 };
-  const rightEye = rc > 0 ? { nx: (rx / rc - w / 2) / h, ny: (ry / rc - h / 2) / h } : { nx: 0.22, ny: 0 };
+  const leftEye =
+    lc > 20
+      ? { nx: (lx / lc - w / 2) / h, ny: (ly / lc - h / 2) / h }
+      : { nx: -0.09, ny: -0.045 };
+  const rightEye =
+    rc > 20
+      ? { nx: (rx / rc - w / 2) / h, ny: (ry / rc - h / 2) / h }
+      : { nx: 0.09, ny: -0.045 };
 
   return { eyeCanvas, leftEye, rightEye, eyePoints };
 }
@@ -254,7 +280,7 @@ function buildInteriorEyeGlowCanvas(
 function samplePixelsFromCanvas(
   canvas: HTMLCanvasElement,
   maxPoints: number,
-  mode: 'ironman' | 'panther',
+  mode: 'ironman' | 'doom',
   extraPoints: SampledPixel[] = []
 ): SampledPixel[] {
   const w = canvas.width;
@@ -293,29 +319,36 @@ function samplePixelsFromCanvas(
           color = { r: Math.min(255, r + 18), g: Math.min(255, g + 12), b: Math.max(30, b) };
         } else {
           weight = 0.54;
-          // Slightly enrich deep crimson armor particles against pitch obsidian
-          color = { r: Math.min(255, Math.round(r * 1.25 + 24)), g: Math.round(g * 0.95), b: Math.round(b * 0.95) };
+          color = {
+            r: Math.min(255, Math.round(r * 1.25 + 24)),
+            g: Math.round(g * 0.95),
+            b: Math.round(b * 0.95),
+          };
         }
       } else {
-        // Black Panther: enrich obsidian shadow particles with vibranium purple (#8B5CF6 / #7C3AED)
-        // while keeping the signature champagne-gold trim gleams bright and authentic!
-        const isGoldTrim = r > 135 && g > 105 && r - b > 34;
-        if (isGoldTrim) {
-          weight = 0.92;
-          color = { r: Math.min(255, Math.round(r * 1.08)), g: Math.min(255, Math.round(g * 1.04)), b: Math.round(b * 0.92) };
-          isSpecial = true;
-        } else if (lum > 0.35) {
-          weight = 0.60;
-          // Metallic silver-obsidian infused with subtle vibranium purple sheen
+        // Dr. Doom: vivid emerald-green hood + bright brushed silver faceplate + dark cloak edge glow
+        const isGreenHood = g > r + 12 && g > b + 14;
+        const isSilverPlate = lum > 0.34 && Math.max(r, g, b) - Math.min(r, g, b) < 32;
+
+        if (isGreenHood) {
+          weight = 0.84;
           color = {
-            r: Math.min(255, Math.round(r * 0.62 + 139 * 0.44)),
-            g: Math.min(255, Math.round(g * 0.55 + 92 * 0.40)),
-            b: Math.min(255, Math.round(b * 0.72 + 246 * 0.52)),
+            r: Math.round(r * 0.85),
+            g: Math.min(255, Math.round(g * 1.26 + 24)),
+            b: Math.round(b * 0.95 + 14),
+          };
+          isSpecial = true;
+        } else if (isSilverPlate) {
+          weight = 0.72;
+          color = {
+            r: Math.min(255, Math.round(r * 1.05 + 14)),
+            g: Math.min(255, Math.round(g * 1.08 + 18)),
+            b: Math.min(255, Math.round(b * 1.05 + 14)),
           };
         } else {
-          weight = 0.42;
-          // Vibranium purple sand (#8B5CF6 / #7C3AED) forming the dark silhouette
-          color = Math.random() > 0.45 ? { r: 139, g: 92, b: 246 } : { r: 124, g: 58, b: 237 };
+          weight = 0.38;
+          // Deep arcane emerald sparks delineating the dark interior hood shadow
+          color = Math.random() > 0.45 ? { r: 34, g: 197, b: 94 } : { r: 22, g: 163, b: 74 };
         }
       }
 
@@ -324,7 +357,7 @@ function samplePixelsFromCanvas(
       candidates.push({
         nx: (x - w / 2) / h,
         ny: (y - h / 2) / h,
-        size: isSpecial ? 1.45 + Math.random() * 1.3 : 1.05 + Math.random() * 1.35,
+        size: isSpecial ? 1.4 + Math.random() * 1.3 : 1.05 + Math.random() * 1.3,
         color,
         isSpecial,
       });
@@ -373,15 +406,17 @@ function detectIronManEyes(canvas: HTMLCanvasElement) {
   };
 }
 
-let cachedAssetsPromise: Promise<{ ironMan: ProcessedMaskAsset; panther: ProcessedMaskAsset }> | null = null;
+let cachedAssetsPromise: Promise<{ ironMan: ProcessedMaskAsset; doom: ProcessedMaskAsset }> | null = null;
 
-export function loadMaskAssets(maxPoints = 3600): Promise<{ ironMan: ProcessedMaskAsset; panther: ProcessedMaskAsset }> {
+export function loadMaskAssets(
+  maxPoints = 3600
+): Promise<{ ironMan: ProcessedMaskAsset; doom: ProcessedMaskAsset }> {
   if (cachedAssetsPromise) return cachedAssetsPromise;
 
   cachedAssetsPromise = (async () => {
-    const [imImg, bpImg] = await Promise.all([
+    const [imImg, doomImg] = await Promise.all([
       loadImage(IRON_MAN_IMAGE_URL),
-      loadImage(BLACK_PANTHER_IMAGE_URL),
+      loadImage(DOOM_IMAGE_URL),
     ]);
 
     // ─── Process Iron Man (remove outer white background, preserve glowing eyes) ───
@@ -390,7 +425,7 @@ export function loadMaskAssets(maxPoints = 3600): Promise<{ ironMan: ProcessedMa
     imRaw.height = imImg.naturalHeight || 512;
     const imRawCtx = imRaw.getContext('2d')!;
     imRawCtx.drawImage(imImg, 0, 0);
-    removeOuterWhiteBackground(imRawCtx, imRaw.width, imRaw.height);
+    removeOuterBackground(imRawCtx, imRaw.width, imRaw.height, 'white');
 
     const imBounds = getAlphaBounds(imRawCtx, imRaw.width, imRaw.height);
     const imCrop = document.createElement('canvas');
@@ -411,31 +446,32 @@ export function loadMaskAssets(maxPoints = 3600): Promise<{ ironMan: ProcessedMa
     const imEyes = detectIronManEyes(imCrop);
     const imPixels = samplePixelsFromCanvas(imCrop, maxPoints, 'ironman');
 
-    // ─── Process Black Panther (tightly crop RGBA, extract glowing purple eyes) ───
-    const bpRaw = document.createElement('canvas');
-    bpRaw.width = bpImg.naturalWidth || 700;
-    bpRaw.height = bpImg.naturalHeight || 700;
-    const bpRawCtx = bpRaw.getContext('2d')!;
-    bpRawCtx.drawImage(bpImg, 0, 0);
+    // ─── Process Dr. Doom (remove outer grey background, extract glowing emerald eye slits) ───
+    const doomRaw = document.createElement('canvas');
+    doomRaw.width = doomImg.naturalWidth || 736;
+    doomRaw.height = doomImg.naturalHeight || 1099;
+    const doomRawCtx = doomRaw.getContext('2d')!;
+    doomRawCtx.drawImage(doomImg, 0, 0);
+    removeOuterBackground(doomRawCtx, doomRaw.width, doomRaw.height, 'grey');
 
-    const bpBounds = getAlphaBounds(bpRawCtx, bpRaw.width, bpRaw.height);
-    const bpCrop = document.createElement('canvas');
-    bpCrop.width = bpBounds.w;
-    bpCrop.height = bpBounds.h;
-    bpCrop.getContext('2d')!.drawImage(
-      bpRaw,
-      bpBounds.x,
-      bpBounds.y,
-      bpBounds.w,
-      bpBounds.h,
+    const doomBounds = getAlphaBounds(doomRawCtx, doomRaw.width, doomRaw.height);
+    const doomCrop = document.createElement('canvas');
+    doomCrop.width = doomBounds.w;
+    doomCrop.height = doomBounds.h;
+    doomCrop.getContext('2d')!.drawImage(
+      doomRaw,
+      doomBounds.x,
+      doomBounds.y,
+      doomBounds.w,
+      doomBounds.h,
       0,
       0,
-      bpBounds.w,
-      bpBounds.h
+      doomBounds.w,
+      doomBounds.h
     );
 
-    const { eyeCanvas, leftEye: bpLeft, rightEye: bpRight, eyePoints } = buildInteriorEyeGlowCanvas(bpCrop, 'purple');
-    const bpPixels = samplePixelsFromCanvas(bpCrop, maxPoints, 'panther', eyePoints);
+    const { eyeCanvas, leftEye: doomLeft, rightEye: doomRight, eyePoints } = buildDoomEyeGlowCanvas(doomCrop);
+    const doomPixels = samplePixelsFromCanvas(doomCrop, maxPoints, 'doom', eyePoints);
 
     return {
       ironMan: {
@@ -446,14 +482,14 @@ export function loadMaskAssets(maxPoints = 3600): Promise<{ ironMan: ProcessedMa
         eyeY: (imEyes.leftEye.ny + imEyes.rightEye.ny) * 0.5,
         pixels: imPixels,
       },
-      panther: {
-        canvas: bpCrop,
+      doom: {
+        canvas: doomCrop,
         eyeMaskCanvas: eyeCanvas,
-        aspect: bpCrop.width / bpCrop.height,
-        leftEye: bpLeft,
-        rightEye: bpRight,
-        eyeY: (bpLeft.ny + bpRight.ny) * 0.5,
-        pixels: bpPixels,
+        aspect: doomCrop.width / doomCrop.height,
+        leftEye: doomLeft,
+        rightEye: doomRight,
+        eyeY: (doomLeft.ny + doomRight.ny) * 0.5,
+        pixels: doomPixels,
       },
     };
   })().catch((err) => {
@@ -478,7 +514,7 @@ export function renderProcessedMask(
     rimPower: number;
     flarePower: number;
     sheenPhase: number;
-    variant: 'ironman' | 'panther';
+    variant: 'ironman' | 'doom';
   }
 ) {
   const { cx, cy, height: h, alpha, eyePower, rimPower, flarePower, sheenPhase, variant } = opts;
@@ -500,43 +536,26 @@ export function renderProcessedMask(
       aura.addColorStop(0.42, `rgba(245, 197, 66, ${0.15 * rimPower})`);
       aura.addColorStop(1, 'rgba(3, 3, 6, 0)');
     } else {
-      aura.addColorStop(0, `rgba(124, 58, 237, ${0.36 * rimPower})`);
-      aura.addColorStop(0.44, `rgba(139, 92, 246, ${0.16 * rimPower})`);
-      aura.addColorStop(0.76, `rgba(201, 169, 97, ${0.06 * rimPower})`);
+      aura.addColorStop(0, `rgba(22, 163, 74, ${0.38 * rimPower})`);
+      aura.addColorStop(0.44, `rgba(74, 222, 128, ${0.18 * rimPower})`);
+      aura.addColorStop(0.76, `rgba(201, 169, 97, ${0.07 * rimPower})`);
       aura.addColorStop(1, 'rgba(3, 3, 6, 0)');
     }
     ctx.fillStyle = aura;
     ctx.fillRect(cx - h * 1.1, cy - h * 1.0, h * 2.2, h * 2.0);
   }
 
-  // 2. Luminous vibranium purple eyes peeking THROUGH the Black Panther's real transparent eye cutouts
-  if (!isIM && asset.eyeMaskCanvas && eyePower > 0.01) {
-    ctx.save();
-    ctx.globalAlpha = eyePower * Math.max(0.25, alpha);
-    // Soft violet outer bloom behind cutouts
-    ctx.shadowColor = '#8B5CF6';
-    ctx.shadowBlur = h * 0.14 * eyePower;
-    ctx.drawImage(asset.eyeMaskCanvas, x, y, w, h);
-
-    // Bright core pass
-    ctx.shadowColor = '#C4B5FD';
-    ctx.shadowBlur = h * 0.05 * eyePower;
-    ctx.drawImage(asset.eyeMaskCanvas, x, y, w, h);
-    ctx.restore();
-  }
-
-  // 3. Draw the actual crisp metallic mask PNG with silhouette rim-light shadow
+  // 2. Draw the crisp metallic mask PNG with silhouette rim-light shadow
   if (alpha > 0.005) {
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.shadowColor = isIM
       ? `rgba(239, 68, 68, ${0.78 * rimPower})`
-      : `rgba(139, 92, 246, ${0.88 * rimPower})`;
+      : `rgba(34, 197, 94, ${0.88 * rimPower})`;
     ctx.shadowBlur = Math.max(12, h * 0.09);
 
     if (!isIM) {
-      // Grade Black Panther slightly darker/high-contrast obsidian so the gold & purple pop
-      ctx.filter = 'contrast(1.16) brightness(0.92)';
+      ctx.filter = 'contrast(1.12) saturate(1.16)';
     } else {
       ctx.filter = 'contrast(1.12) saturate(1.12)';
     }
@@ -544,14 +563,29 @@ export function renderProcessedMask(
     ctx.filter = 'none';
     ctx.shadowBlur = 0;
 
-    // 4. Sweeping diagonal specular metallic sheen clipped strictly to the mask pixels
+    // 3. Sweeping diagonal specular metallic sheen clipped strictly to the mask pixels
     const sheenCanvas = getSheenScratchCanvas(asset, sheenPhase, isIM);
     if (sheenCanvas) {
       ctx.globalCompositeOperation = 'screen';
-      ctx.globalAlpha = alpha * 0.65;
+      ctx.globalAlpha = alpha * 0.62;
       ctx.drawImage(sheenCanvas, x, y, w, h);
     }
 
+    ctx.restore();
+  }
+
+  // 4. Luminous arcane emerald eye slits overlaid inside Dr. Doom's recessed sockets
+  if (!isIM && asset.eyeMaskCanvas && eyePower > 0.01) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = Math.min(1, eyePower * 0.92) * Math.max(0.25, alpha);
+    ctx.shadowColor = '#22C55E';
+    ctx.shadowBlur = h * 0.09 * eyePower;
+    ctx.drawImage(asset.eyeMaskCanvas, x, y, w, h);
+
+    ctx.shadowColor = '#86EFAC';
+    ctx.shadowBlur = h * 0.03 * eyePower;
+    ctx.drawImage(asset.eyeMaskCanvas, x, y, w, h);
     ctx.restore();
   }
 
@@ -563,17 +597,17 @@ export function renderProcessedMask(
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
     for (const ex of eyePositions) {
-      const er = h * (isIM ? 0.14 : 0.13) * eyePower;
+      const er = h * (isIM ? 0.14 : 0.105) * eyePower;
       const g = ctx.createRadialGradient(ex, eyeY, 0, ex, eyeY, er);
       if (isIM) {
         g.addColorStop(0, `rgba(240, 249, 255, ${0.78 * eyePower})`);
         g.addColorStop(0.32, `rgba(56, 189, 248, ${0.42 * eyePower})`);
         g.addColorStop(1, 'rgba(56, 189, 248, 0)');
       } else {
-        g.addColorStop(0, `rgba(245, 243, 255, ${0.88 * eyePower})`);
-        g.addColorStop(0.28, `rgba(139, 92, 246, ${0.58 * eyePower})`);
-        g.addColorStop(0.65, `rgba(124, 58, 237, ${0.22 * eyePower})`);
-        g.addColorStop(1, 'rgba(124, 58, 237, 0)');
+        g.addColorStop(0, `rgba(240, 253, 244, ${0.86 * eyePower})`);
+        g.addColorStop(0.30, `rgba(74, 222, 128, ${0.58 * eyePower})`);
+        g.addColorStop(0.66, `rgba(22, 163, 74, ${0.22 * eyePower})`);
+        g.addColorStop(1, 'rgba(22, 163, 74, 0)');
       }
       ctx.fillStyle = g;
       ctx.beginPath();
@@ -600,13 +634,13 @@ export function renderProcessedMask(
       fg.addColorStop(0.75, `rgba(220, 38, 38, ${0.30 * flarePower})`);
       fg.addColorStop(1, 'rgba(239, 68, 68, 0)');
     } else {
-      fg.addColorStop(0, 'rgba(124, 58, 237, 0)');
-      fg.addColorStop(0.26, `rgba(124, 58, 237, ${0.36 * flarePower})`);
-      fg.addColorStop(0.44, `rgba(167, 139, 250, ${0.86 * flarePower})`);
-      fg.addColorStop(0.5, `rgba(245, 243, 255, ${0.98 * flarePower})`);
-      fg.addColorStop(0.56, `rgba(167, 139, 250, ${0.86 * flarePower})`);
+      fg.addColorStop(0, 'rgba(22, 163, 74, 0)');
+      fg.addColorStop(0.26, `rgba(22, 163, 74, ${0.38 * flarePower})`);
+      fg.addColorStop(0.44, `rgba(74, 222, 128, ${0.86 * flarePower})`);
+      fg.addColorStop(0.5, `rgba(240, 253, 244, ${0.98 * flarePower})`);
+      fg.addColorStop(0.56, `rgba(74, 222, 128, ${0.86 * flarePower})`);
       fg.addColorStop(0.74, `rgba(201, 169, 97, ${0.28 * flarePower})`);
-      fg.addColorStop(1, 'rgba(124, 58, 237, 0)');
+      fg.addColorStop(1, 'rgba(22, 163, 74, 0)');
     }
 
     ctx.fillStyle = fg;
@@ -617,12 +651,23 @@ export function renderProcessedMask(
     // Crisp hairline beam core
     const beam = ctx.createLinearGradient(cx - streakW * 1.15, eyeY, cx + streakW * 1.15, eyeY);
     beam.addColorStop(0, 'rgba(255, 255, 255, 0)');
-    beam.addColorStop(0.43, isIM ? `rgba(186, 230, 253, ${0.65 * flarePower})` : `rgba(196, 181, 253, ${0.72 * flarePower})`);
+    beam.addColorStop(
+      0.43,
+      isIM ? `rgba(186, 230, 253, ${0.65 * flarePower})` : `rgba(134, 239, 172, ${0.75 * flarePower})`
+    );
     beam.addColorStop(0.5, `rgba(255, 255, 255, ${0.96 * flarePower})`);
-    beam.addColorStop(0.57, isIM ? `rgba(254, 240, 138, ${0.65 * flarePower})` : `rgba(196, 181, 253, ${0.72 * flarePower})`);
+    beam.addColorStop(
+      0.57,
+      isIM ? `rgba(254, 240, 138, ${0.65 * flarePower})` : `rgba(134, 239, 172, ${0.75 * flarePower})`
+    );
     beam.addColorStop(1, 'rgba(255, 255, 255, 0)');
     ctx.fillStyle = beam;
-    ctx.fillRect(cx - streakW * 1.15, eyeY - Math.max(0.8, h * 0.0022), streakW * 2.3, Math.max(1.6, h * 0.0044));
+    ctx.fillRect(
+      cx - streakW * 1.15,
+      eyeY - Math.max(0.8, h * 0.0022),
+      streakW * 2.3,
+      Math.max(1.6, h * 0.0044)
+    );
 
     ctx.restore();
   }
@@ -661,9 +706,9 @@ function getSheenScratchCanvas(
     g.addColorStop(0.5, 'rgba(255, 251, 235, 0.72)');
     g.addColorStop(0.58, 'rgba(239, 68, 68, 0.30)');
   } else {
-    g.addColorStop(0.42, 'rgba(139, 92, 246, 0.42)');
-    g.addColorStop(0.5, 'rgba(237, 233, 254, 0.76)');
-    g.addColorStop(0.58, 'rgba(201, 169, 97, 0.36)');
+    g.addColorStop(0.42, 'rgba(74, 222, 128, 0.40)');
+    g.addColorStop(0.5, 'rgba(240, 253, 244, 0.78)');
+    g.addColorStop(0.58, 'rgba(201, 169, 97, 0.34)');
   }
   g.addColorStop(1, 'rgba(0,0,0,0)');
   sctx.fillStyle = g;

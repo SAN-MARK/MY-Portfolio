@@ -95,7 +95,7 @@ export default function App() {
         onComplete={() => setRecapOpen(false)}
       />
 
-      {/* 5-Second Cinematic Iron Man Mark → Black Panther Vibranium Intro */}
+      {/* 5-Second Cinematic Iron Man Mark → Dr. Doom Intro */}
       <CinematicIntro
         isOpen={introOpen}
         initialMode={introMode}
@@ -259,13 +259,13 @@ export default function App() {
           onClick={() => {
             soundEffects.playClick();
             setRecapOpen(false);
-            setIntroMode('loop');
+            setIntroMode('intro');
             setIntroOpen(true);
           }}
-          aria-label="Play 5s Iron Man to Black Panther intro loop"
-          className="flex items-center gap-1.5 h-9 px-3.5 rounded-md bg-[#0A0912]/95 border border-[#8B5CF6]/50 text-[#EDE9FE] shadow-xl backdrop-blur-md hover:border-[#8B5CF6] hover:bg-[#8B5CF6]/15 transition-colors text-xs font-sans font-semibold cursor-pointer whitespace-nowrap shrink-0"
+          aria-label="Play 5s Iron Man to Dr. Doom intro loop"
+          className="flex items-center gap-1.5 h-9 px-3.5 rounded-md bg-[#0A0912]/95 border border-[#22C55E]/50 text-[#DCFCE7] shadow-xl backdrop-blur-md hover:border-[#22C55E] hover:bg-[#22C55E]/15 transition-colors text-xs font-sans font-semibold cursor-pointer whitespace-nowrap shrink-0"
         >
-          <Play className="w-3.5 h-3.5 text-[#8B5CF6] fill-[#8B5CF6]" />
+          <Play className="w-3.5 h-3.5 text-[#22C55E] fill-[#22C55E]" />
           <span>5s Intro</span>
         </button>
       </div>
